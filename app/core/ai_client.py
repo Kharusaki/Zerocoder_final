@@ -59,7 +59,7 @@ class ProxyAIClient:
         model_id = settings.model_id(model_key)
         response = self._client.chat.completions.create(
             model=model_id,
-            temperature=0,
+            temperature=0.2,
             response_format={"type": "json_object"},
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
@@ -83,7 +83,7 @@ class ProxyAIClient:
         model_id = settings.model_id(model_key)
         response = self._client.chat.completions.create(
             model=model_id,
-            temperature=0,
+            temperature=0.2,
             max_tokens=300,
             messages=[
                 {"role": "system", "content": SPLIT_PROMPT},

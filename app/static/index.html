@@ -160,8 +160,9 @@
   /* ============ БЕЙДЖИ ============ */
   .badge {
     display: inline-flex; align-items: center; gap: 4px;
-    padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
-    text-transform: uppercase; letter-spacing: .3px;
+    padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .2px;
+    white-space: nowrap; line-height: 1.6; vertical-align: middle;
   }
   .badge.review { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); }
   .badge.high { background: var(--danger-soft); color: var(--danger); }
@@ -329,7 +330,8 @@
   <section class="screen" id="screen-journal">
     <div class="panel">
       <div class="toolbar">
-        <h2 style="margin:0;">Журнал запусков</h2>
+        <h2 style="margin:0;">Журнал обработки</h2>
+        <div class="sub" style="margin-top:4px">Только обработка входящих документов/текстов (capture, AI-структурирование, демо-прогон).</div>
         <div class="spacer"></div>
         <button class="chip active" data-journal-status="all">Все</button>
         <button class="chip" data-journal-status="needs_review">Требуют проверки</button>
@@ -765,7 +767,8 @@ async function loadJournal(){
   try {
     const params = new URLSearchParams({ limit: '100' });
     if (state.journalStatus !== 'all') params.set('status', state.journalStatus);
-    state.audit = await api('/audit_runs?' + params.toString());
+    const allowed = new Set(['capture', 'ai_structure', 'demo_auditor_day']);
+    state.audit = (await api('/audit_runs?' + params.toString())).filter(r => allowed.has(r.action));
     renderJournal();
   } catch (e) { wrap.innerHTML = `<div class="empty"><div class="big">⚠️</div>${escapeHtml(e.message)}</div>`; }
 }
