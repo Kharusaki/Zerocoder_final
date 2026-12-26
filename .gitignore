@@ -1,0 +1,17 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.db
+*.db-journal
+*.sqlite3
+storage/
+.idea/
+.vscode/
+Правила работы.md
+Пример оболочки.html
+ТЗ.txt
+.DS_Store
+Thumbs.db

@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inbox → Tasks</title>
+<link rel="icon" href="data:,">
+<style>
+  /* ============ ТОКЕНЫ ============ */
+  :root {
+    --radius: 12px;
+    --radius-sm: 8px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    --transition: 0.18s ease;
+  }
+  [data-theme="light"] {
+    --bg: #f5f7fb;
+    --surface: #ffffff;
+    --surface-2: #f0f3f9;
+    --border: #e5e7eb;
+    --text: #1a1d29;
+    --muted: #6b7280;
+    --accent: #2e7dff;
+    --accent-hover: #1f6ae0;
+    --accent-soft: #e8f0ff;
+    --danger: #e5484d;
+    --danger-soft: #fdecec;
+    --warn: #f5a623;
+    --warn-soft: #fff4e0;
+    --success: #2e9e5b;
+    --success-soft: #e6f6ec;
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 4px 12px rgba(16,24,40,.04);
+  }
+  [data-theme="dark"] {
+    --bg: #0f1420;
+    --surface: #171d2b;
+    --surface-2: #1e2536;
+    --border: #252d3d;
+    --text: #e8ecf4;
+    --muted: #8b95a8;
+    --accent: #4c8dff;
+    --accent-hover: #6a9fff;
+    --accent-soft: #1c2a47;
+    --danger: #ff6b6f;
+    --danger-soft: #3a1e22;
+    --warn: #ffb84d;
+    --warn-soft: #3a2f1a;
+    --success: #4ade80;
+    --success-soft: #1a3326;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+    transition: background var(--transition), color var(--transition);
+  }
+  button, input, textarea, select { font-family: inherit; font-size: inherit; }
+
+  /* ============ ЛЕЙАУТ ============ */
+  .app { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+  header.topbar {
+    display: flex; align-items: center; gap: 16px;
+    padding: 14px 18px; margin-bottom: 20px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+  .logo .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .spacer { flex: 1; }
+
+  .theme-toggle {
+    background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--text); border-radius: var(--radius-sm);
+    padding: 8px 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;
+    transition: var(--transition);
+  }
+  .theme-toggle:hover { border-color: var(--accent); }
+
+  /* ============ ВКЛАДКИ ============ */
+  .tabs { display: flex; gap: 4px; margin-bottom: 18px; }
+  .tab {
+    padding: 10px 18px; border-radius: var(--radius-sm); cursor: pointer;
+    border: 1px solid transparent; background: transparent; color: var(--muted);
+    font-weight: 600; transition: var(--transition);
+  }
+  .tab:hover { color: var(--text); background: var(--surface-2); }
+  .tab.active { background: var(--surface); color: var(--accent); border-color: var(--border); box-shadow: var(--shadow); }
+
+  .screen { display: none; }
+  .screen.active { display: block; animation: fade .2s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px);} to {opacity:1; transform:none;} }
+
+  /* ============ КАРТОЧКИ / ПАНЕЛИ ============ */
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 18px; margin-bottom: 18px;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 16px; }
+  .panel .sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+
+  /* ============ ФОРМА CAPTURE ============ */
+  .capture-row { display: flex; gap: 10px; align-items: flex-start; }
+  .capture-row textarea {
+    flex: 1; min-height: 52px; resize: vertical;
+    background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 12px; outline: none; transition: var(--transition);
+  }
+  .capture-row textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  .btn {
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    padding: 10px 16px; border-radius: var(--radius-sm); cursor: pointer;
+    font-weight: 600; transition: var(--transition); white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.primary:hover { background: var(--accent-hover); color: #fff; }
+  .btn.small { padding: 6px 12px; font-size: 13px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* ============ ФИЛЬТРЫ ============ */
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .chip {
+    padding: 6px 14px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--muted); font-size: 13px; font-weight: 600; transition: var(--transition);
+  }
+  .chip:hover { color: var(--text); }
+  .chip.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .chip.warn.active { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+
+  /* ============ СПИСОК ЭЛЕМЕНТОВ (ВХОДЯЩИЕ) ============ */
+  .item-list { display: flex; flex-direction: column; gap: 10px; }
+  .item {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px;
+    cursor: pointer; transition: var(--transition);
+  }
+  .item:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .item .type-icon {
+    width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent); font-weight: 700; flex-shrink: 0;
+  }
+  .item .type-icon.note { background: var(--warn-soft); color: var(--warn); }
+  .item .body { flex: 1; min-width: 0; }
+  .item .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+  /* ============ БЕЙДЖИ ============ */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .3px;
+  }
+  .badge.review { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); }
+  .badge.high { background: var(--danger-soft); color: var(--danger); }
+  .badge.medium { background: var(--warn-soft); color: var(--warn); }
+  .badge.low { background: var(--surface-2); color: var(--muted); }
+  .badge.done { background: var(--success-soft); color: var(--success); }
+  .badge.open { background: var(--accent-soft); color: var(--accent); }
+  .badge.ok { background: var(--success-soft); color: var(--success); }
+  .badge.error { background: var(--danger-soft); color: var(--danger); }
+
+  /* ============ ТАБЛИЦА ЗАДАЧ ============ */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .4px; font-weight: 700; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface-2); }
+  td .row-title { font-weight: 600; }
+  td .row-sub { color: var(--muted); font-size: 12px; }
+
+  /* ============ КАРТОЧКА (модалка) ============ */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.5);
+    display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    width: 100%; max-width: 640px; max-height: 90vh; overflow: auto;
+  }
+  .modal-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; background: var(--surface); z-index: 1;
+  }
+  .modal-head h3 { margin: 0; font-size: 16px; flex: 1; }
+  .modal-close {
+    background: transparent; border: none; color: var(--muted);
+    font-size: 22px; cursor: pointer; line-height: 1; padding: 4px 8px; border-radius: 6px;
+  }
+  .modal-close:hover { background: var(--surface-2); color: var(--text); }
+  .modal-body { padding: 20px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+  .field .value { font-weight: 600; }
+  .field input, .field select {
+    width: 100%; background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 11px; outline: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  pre.raw {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 12px; overflow: auto;
+    font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: pre-wrap; word-break: break-word; margin: 0;
+  }
+
+  /* ============ ПУСТОЕ СОСТОЯНИЕ / ЗАГРУЗКА ============ */
+  .empty {
+    text-align: center; padding: 40px 20px; color: var(--muted);
+  }
+  .empty .big { font-size: 32px; margin-bottom: 8px; }
+  .loading {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 24px; color: var(--muted);
+  }
+  .spinner {
+    width: 18px; height: 18px; border: 2px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ============ ЖУРНАЛ ============ */
+  .log-row { cursor: pointer; }
+  .log-row td:first-child { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); }
+
+  /* ============ АДАПТИВ ============ */
+  @media (max-width: 700px) {
+    .capture-row { flex-direction: column; }
+    .capture-row .btn { width: 100%; }
+    .tabs { overflow-x: auto; }
+    th:nth-child(3), td:nth-child(3) { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="logo"><span class="dot"></span> Inbox → Tasks</div>
+    <div class="spacer"></div>
+    <label style="font-size:12px;color:var(--muted);font-weight:600">пользователь</label>
+    <select id="userId" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;outline:none">
+      <option value="u_1" selected>u_1</option>
+      <option value="user_test">user_test (день аудитора)</option>
+    </select>
+    <button class="btn small primary" id="btnDemoRun" style="display:none" title="Запустить 10 тестовых входов (день аудитора)">▶ Тестовый прогон</button>
+    <label style="font-size:12px;color:var(--muted);font-weight:600">модель</label>
+    <select id="modelSelect" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;outline:none">
+      <option value="">по умолчанию</option>
+      <option value="deepseek">deepseek</option>
+      <option value="gpt4">gpt4</option>
+    </select>
+    <button class="theme-toggle" id="themeToggle" title="Переключить тему"><span id="themeIcon">🌙</span> <span id="themeLabel">Тёмная</span></button>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-screen="inbox">Входящие</button>
+    <button class="tab" data-screen="tasks">Задачи</button>
+    <button class="tab" data-screen="notes">Заметки</button>
+    <button class="tab" data-screen="journal">Журнал</button>
+  </nav>
+
+  <section class="screen active" id="screen-inbox">
+    <div class="panel">
+      <h2>Разобрать по тексту</h2>
+      <div class="sub">Вставь мысль/сообщение — сервис структурирует её в задачу или заметку и честно пометит случаи, где нужна проверка.</div>
+      <div class="capture-row">
+        <textarea id="captureText" placeholder="Например: Завтра до обеда отправить Ире договор и уточнить реквизиты"></textarea>
+        <button class="btn primary" id="captureBtn">Разобрать</button>
+      </div>
+      <div id="captureResult" style="margin-top:10px;font-size:13px;color:var(--muted)"></div>
+    </div>
+    <div class="panel">
+      <div class="toolbar">
+        <h2 style="margin:0;">Последние входящие</h2>
+        <div class="spacer"></div>
+        <button class="chip active" data-inbox-filter="all">Все</button>
+        <button class="chip warn" data-inbox-filter="review">Требует проверки</button>
+        <button class="btn small" id="refreshInbox">Обновить</button>
+      </div>
+      <div id="inboxList" class="item-list"></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-tasks">
+    <div class="panel">
+      <div class="toolbar">
+        <h2 style="margin:0;">Задачи</h2>
+        <div class="spacer"></div>
+        <button class="chip active" data-task-status="all">Все</button>
+        <button class="chip" data-task-status="open">В работе</button>
+        <button class="chip" data-task-status="done">Выполнено</button>
+        <button class="chip warn" data-task-review="1">Требует проверки</button>
+        <button class="chip" data-task-nodue="1">Без срока</button>
+        <button class="btn small" id="refreshTasks">Обновить</button>
+      </div>
+      <div id="tasksTableWrap"></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-notes">
+    <div class="panel">
+      <div class="toolbar">
+        <h2 style="margin:0;">Заметки</h2>
+        <div class="spacer"></div>
+        <button class="chip active" data-note-filter="all">Все</button>
+        <button class="chip warn" data-note-filter="review">Требует проверки</button>
+        <button class="btn small" id="refreshNotes">Обновить</button>
+      </div>
+      <div id="notesTableWrap"></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-journal">
+    <div class="panel">
+      <div class="toolbar">
+        <h2 style="margin:0;">Журнал запусков</h2>
+        <div class="spacer"></div>
+        <button class="chip active" data-journal-status="all">Все</button>
+        <button class="chip" data-journal-status="needs_review">Требуют проверки</button>
+        <button class="chip" data-journal-status="error">Только ошибки</button>
+        <button class="btn small" id="refreshJournal">Обновить</button>
+      </div>
+      <div id="journalWrap"></div>
+    </div>
+  </section>
+</div>
+
+<div id="nudgeHost" style="position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:80;width:min(720px,calc(100vw - 32px))"></div>
+
+<div id="toastHost" style="position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:10px;z-index:60;max-width:360px"></div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">Карточка</h3>
+      <button class="modal-close" id="modalClose">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+const API = '';
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => Array.from(document.querySelectorAll(s));
+const state = { inboxFilter: 'all', taskStatus: 'all', taskReviewOnly: false, taskNoDueOnly: false, noteFilter: 'all', journalStatus: 'all', items: [], audit: [], tasks: [], notes: [], shownNoDueNudge: false };
+
+function escapeHtml(v){ return String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+function linkify(v){
+  const s = escapeHtml(v ?? '');
+  return s.replace(/(https?:\/\/[^\s<]+)/g, (url) => {
+    const clean = url.replace(/[),.;:!?]+$/g, '');
+    const tail = url.slice(clean.length);
+    return `<a href="${clean}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:underline;word-break:break-all">${clean}</a>${tail}`;
+  });
+}
+function extractLinks(text){
+  const m = String(text || '').match(/https?:\/\/[^\s<>"')]+/g) || [];
+  return [...new Set(m.map(u => u.replace(/[),.;:!?]+$/g, '')))];
+}
+function linksBlock(text){
+  const links = extractLinks(text);
+  if (!links.length) return '';
+  return `<div style="margin-bottom:10px;font-size:12px"><span style="color:var(--muted)">Ссылки:</span> ${links.map(u => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:underline;word-break:break-all;margin-right:8px">${escapeHtml(u)}</a>`).join('')}</div>`;
+}
+function priorityLabel(p){ return {high:'Высокий', medium:'Средний', low:'Низкий'}[p] || p || '—'; }
+function statusLabel(s){ return {open:'В работе', done:'Выполнено', ok:'ok', needs_review:'needs_review', error:'error'}[s] || s; }
+function fmtTime(v){ return v ? String(v).replace('T',' ').replace('Z','').slice(0,19) : '—'; }
+function showToast(message, tone='warn', timeout=7000){
+  const host = $('#toastHost');
+  const el = document.createElement('div');
+  const bg = tone === 'danger' ? 'var(--danger-soft)' : tone === 'success' ? 'var(--success-soft)' : 'var(--warn-soft)';
+  const border = tone === 'danger' ? 'var(--danger)' : tone === 'success' ? 'var(--success)' : 'var(--warn)';
+  el.style.cssText = `background:${bg};border:1px solid ${border};color:var(--text);padding:12px 14px;border-radius:12px;box-shadow:var(--shadow);font-size:13px;line-height:1.45`;
+  el.innerHTML = `<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1">${message}</div><button style="border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:16px;line-height:1">×</button></div>`;
+  el.querySelector('button').onclick = () => el.remove();
+  host.appendChild(el);
+  if (timeout) setTimeout(() => el.remove(), timeout);
+  return el;
+}
+
+function showNudge(message, actionLabel, actionFn){
+  const host = $('#nudgeHost');
+  host.innerHTML = '';
+  const el = document.createElement('div');
+  el.setAttribute('role', 'status');
+  el.style.cssText = 'background:var(--warn-soft);border:2px solid var(--warn);color:var(--text);padding:16px 18px;border-radius:14px;box-shadow:var(--shadow);font-size:15px;line-height:1.5;display:flex;gap:14px;align-items:center';
+  el.innerHTML = `<div style="flex:1">${message}</div>
+    ${actionLabel ? `<button class="btn small primary" id="nudgeAction">${escapeHtml(actionLabel)}</button>` : ''}
+    <button id="nudgeClose" title="Закрыть" aria-label="Закрыть" style="border:none;background:transparent;color:var(--text);cursor:pointer;font-size:22px;line-height:1;padding:2px 6px">×</button>`;
+  el.querySelector('#nudgeClose').onclick = () => el.remove();
+  if (actionLabel) el.querySelector('#nudgeAction').onclick = () => { el.remove(); actionFn(); };
+  host.appendChild(el);
+  return el;
+}
+
+function parseDueDate(due){
+  if (!due) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(due)) return new Date(due + 'T00:00:00');
+  const d = new Date(due);
+  return isNaN(d.getTime()) ? null : d;
+}
+function dueTimestamp(due){ const d = parseDueDate(due); return d ? d.getTime() : null; }
+
+const reminderTimers = new Map();
+function reminderKey(taskId, kind){ return `${taskId}:${kind}`; }
+function scheduleReminder(task, kind, fireAtMs, label){
+  const key = reminderKey(task.id, kind);
+  if (reminderTimers.has(key)) { clearTimeout(reminderTimers.get(key)); reminderTimers.delete(key); }
+  const MAX_DELAY = 2147483647; // предел setTimeout (~24.8 суток), перезаводим таймер для длинных сроков
+  const body = `${task.title}${task.due_date ? ' (срок: ' + task.due_date + ')' : ''}`;
+  function fire(){
+    reminderTimers.delete(key);
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification(label, { body }); } catch {}
+    showToast(`<b>${escapeHtml(label)}</b><br>${escapeHtml(body)}`, 'warn', 9000);
+  }
+  function arm(){
+    const delay = fireAtMs - Date.now();
+    if (delay <= 0) { fire(); return; }
+    const step = Math.min(delay, MAX_DELAY);
+    const timer = setTimeout(() => { if (fireAtMs - Date.now() <= 0) fire(); else arm(); }, step);
+    reminderTimers.set(key, timer);
+  }
+  arm();
+}
+
+async function ensureNotificationPermission(){
+  if (!('Notification' in window)) { showToast('Браузер не поддерживает уведомления. Напоминание сохранено только как настройка в сессии.', 'danger'); return false; }
+  if (Notification.permission === 'granted') return true;
+  if (Notification.permission === 'denied') { showToast('Уведомления запрещены в браузере. Разрешите их в настройках сайта.', 'danger'); return false; }
+  const p = await Notification.requestPermission();
+  return p === 'granted';
+}
+
+function setupReminderForTask(task, form){
+  const mode = form.mode.value;
+  const amount = Number(form.amount.value || 0);
+  const needDue = mode === 'at' || mode === 'before';
+  if (needDue && !task.due_date) {
+    showToast('Для режима «в дату срока» и «за X до срока» нужен срок. Для простого уведомления выберите «через X от сейчас» — срок не требуется.', 'warn', 9000);
+    return;
+  }
+  if (mode === 'custom' && (!amount || amount < 0)) { showToast('Укажите корректное значение времени.', 'danger'); return; }
+  if (mode === 'before' && (!amount || amount < 0)) { showToast('Укажите корректное значение времени.', 'danger'); return; }
+  let fireAt;
+  let label = 'Напоминание по задаче';
+  if (mode === 'custom') {
+    const unit = form.unit.value;
+    const ms = unit === 'min' ? amount*60000 : unit === 'hour' ? amount*3600000 : amount*86400000;
+    fireAt = Date.now() + ms;
+    label = `Напоминание через ${amount} ${unit === 'min' ? 'мин.' : unit === 'hour' ? 'ч.' : 'дн.'}`;
+  } else {
+    const due = parseDueDate(task.due_date);
+    if (!due) { showToast('Некорректный срок задачи.', 'danger'); return; }
+    fireAt = due.getTime();
+    if (mode === 'at') { label = 'Срок задачи наступил'; }
+    else {
+      const unit = form.unit.value;
+      const ms = unit === 'min' ? amount*60000 : unit === 'hour' ? amount*3600000 : amount*86400000;
+      fireAt -= ms;
+      label = `Напоминание заранее (${amount} ${unit === 'min' ? 'мин.' : unit === 'hour' ? 'ч.' : 'дн.'})`;
+    }
+  }
+  if (fireAt <= Date.now()) { showToast('Время напоминания уже в прошлом. Выберите другое.', 'danger'); return; }
+  ensureNotificationPermission().then(ok => {
+    scheduleReminder(task, mode + ':' + amount + ':' + (form.unit?.value||''), fireAt, label);
+    showToast(`Напоминание поставлено: ${new Date(fireAt).toLocaleString()} ${ok ? '' : '(без браузерного push, только пока открыта вкладка)'}`, 'success', 7000);
+  });
+}
+function userId(){ return $('#userId').value.trim() || 'u_1'; }
+function modelValue(){ const v = $('#modelSelect').value; return v || null; }
+
+async function api(path, opts={}){
+  const res = await fetch(API + path, { headers: {'Content-Type':'application/json', ...(opts.headers||{})}, ...opts });
+  const text = await res.text();
+  let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!res.ok) {
+    const msg = data?.detail ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : (typeof data === 'string' ? data : JSON.stringify(data));
+    throw new Error(`HTTP ${res.status}: ${msg}`);
+  }
+  return data;
+}
+
+/* theme */
+const savedTheme = localStorage.getItem('ui-theme') || 'light';
+document.documentElement.setAttribute('data-theme', savedTheme);
+function syncTheme(){
+  const t = document.documentElement.getAttribute('data-theme');
+  $('#themeIcon').textContent = t === 'dark' ? '☀️' : '🌙';
+  $('#themeLabel').textContent = t === 'dark' ? 'Светлая' : 'Тёмная';
+}
+syncTheme();
+$('#themeToggle').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('ui-theme', next); syncTheme();
+});
+
+/* tabs */
+function switchTab(name){
+  const tab = $(`.tab[data-screen="${name}"]`);
+  if (tab) tab.click();
+}
+$$('.tab').forEach(tab => tab.addEventListener('click', () => {
+  $$('.tab').forEach(t => t.classList.remove('active'));
+  tab.classList.add('active');
+  $$('.screen').forEach(s => s.classList.remove('active'));
+  $('#screen-' + tab.dataset.screen).classList.add('active');
+  if (tab.dataset.screen === 'inbox') loadInbox();
+  if (tab.dataset.screen === 'tasks') loadTasks(true);
+  if (tab.dataset.screen === 'notes') loadNotes();
+  if (tab.dataset.screen === 'journal') loadJournal();
+}));
+
+/* capture */
+$('#captureBtn').addEventListener('click', async () => {
+  const text = $('#captureText').value.trim();
+  const result = $('#captureResult');
+  if (!text) { result.innerHTML = '<span style="color:var(--danger)">Введите текст.</span>'; return; }
+  const btn = $('#captureBtn'); btn.disabled = true; btn.textContent = 'Разбираю…';
+  result.textContent = 'Отправляю в /capture…';
+  try {
+    const payload = { text, user_id: userId() };
+    const model = modelValue(); if (model) payload.model = model;
+    const data = await api('/capture', { method:'POST', body: JSON.stringify(payload) });
+    const review = data.needs_review ? '<span class="badge review">требует проверки</span>' : '<span class="badge ok">уверенно</span>';
+    result.innerHTML = `Создано: <b>${escapeHtml(data.item_type)}</b> · id <code>${escapeHtml(data.item_id)}</code> · ${review}`;
+    if (data.review_comment) {
+      result.innerHTML += `<div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--warn-soft);border:1px solid var(--warn);white-space:pre-wrap"><b>Похоже на несколько задач — можно сохранить вывод как отдельные задачи:</b>\n${escapeHtml(data.review_comment)}<div style="margin-top:8px"><button id="openSplitNow" class="btn small primary">Открыть и разбить на задачи</button></div></div>`;
+    }
+    $('#captureText').value = '';
+    await Promise.all([loadInbox(), loadTasks(), loadNotes(), loadJournal()]);
+    const splitBtn = $('#openSplitNow');
+    if (splitBtn) splitBtn.onclick = () => openItemModal(data.item_type, data.item_id);
+    if (data.item_type === 'task' && data.needs_review && !data.review_comment) {
+      showToast('Задача требует ручной проверки. Откройте её в списке «Входящие» или «Задачи» и уточните формулировку.', 'warn', 8000);
+    }
+    if (data.item_type === 'task') {
+      const msg = data.due_date
+        ? `Для задачи со сроком <b>${escapeHtml(data.due_date)}</b> можно поставить напоминание к сроку.`
+        : 'Можно поставить просто браузерное уведомление (через X мин./ч./дн.) — срок для него не нужен.';
+      const toast = showToast(`${msg} <button id="remindNow" class="btn small" style="margin-top:8px">Поставить напоминание</button>`, 'warn', 12000);
+      const btn = toast && toast.querySelector('#remindNow');
+      if (btn) btn.onclick = () => { toast.remove(); openItemModal('task', data.item_id); setTimeout(() => { const r = $('#rMode'); if (r) r.focus(); }, 100); };
+    }
+  } catch (e) {
+    result.innerHTML = `<span style="color:var(--danger)">${escapeHtml(e.message)}</span>`;
+    await loadJournal();
+  } finally { btn.disabled = false; btn.textContent = 'Разобрать'; }
+});
+
+/* inbox */
+async function loadInbox(){
+  const wrap = $('#inboxList');
+  wrap.innerHTML = '<div class="loading"><div class="spinner"></div>Загрузка…</div>';
+  try {
+    const params = new URLSearchParams({ user_id: userId(), limit: '50' });
+    if (state.inboxFilter === 'review') params.set('needs_review', 'true');
+    state.items = await api('/inbox?' + params.toString());
+    renderInbox();
+  } catch (e) { wrap.innerHTML = `<div class="empty"><div class="big">⚠️</div>${escapeHtml(e.message)}</div>`; }
+}
+function renderInbox(){
+  const wrap = $('#inboxList');
+  const items = state.items;
+  if (!items.length) { wrap.innerHTML = '<div class="empty"><div class="big">📭</div>Пока пусто</div>'; return; }
+  wrap.innerHTML = items.map(it => `
+    <div class="item" data-id="${escapeHtml(it.item_id)}" data-type="${escapeHtml(it.item_type)}">
+      <div class="type-icon ${it.item_type === 'note' ? 'note' : ''}">${it.item_type === 'task' ? '✓' : '✎'}</div>
+      <div class="body">
+        <div class="title">${linkify(it.title)}</div>
+        <div class="meta">${it.item_type === 'task' ? 'Задача' : 'Заметка'} · ${fmtTime(it.created_at)}${it.confidence ? ` · confidence: ${escapeHtml(it.confidence)}` : ''}${it.item_type === 'task' && !it.due_date && it.status === 'open' ? ' · <span style="color:var(--warn)">без срока</span>' : ''}</div>
+        ${it.review_comment ? `<div class="meta" style="margin-top:6px;color:var(--warn)">💡 ${escapeHtml(it.review_comment).slice(0,140)}${it.review_comment.length>140?'…':''}</div>` : ''}
+      </div>
+      ${it.needs_review ? '<span class="badge review">требует проверки</span>' : ''}
+      ${it.item_type === 'task' && it.priority ? `<span class="badge ${escapeHtml(it.priority)}">${priorityLabel(it.priority)}</span>` : ''}
+      ${it.item_type === 'task' && it.status ? `<span class="badge ${escapeHtml(it.status)}">${statusLabel(it.status)}</span>` : ''}
+    </div>`).join('');
+  wrap.querySelectorAll('.item').forEach(el => el.addEventListener('click', (e) => { if (e.target.closest('a')) return; openItemModal(el.dataset.type, el.dataset.id); }));
+}
+$$('[data-inbox-filter]').forEach(btn => btn.addEventListener('click', () => {
+  $$('[data-inbox-filter]').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); state.inboxFilter = btn.dataset.inboxFilter; loadInbox();
+}));
+$('#refreshInbox').addEventListener('click', loadInbox);
+
+/* demo: тестовый прогон "день финансового аудитора" */
+function syncDemoButton(){
+  const isTest = userId() === 'user_test';
+  $('#btnDemoRun').style.display = isTest ? '' : 'none';
+}
+$('#userId').addEventListener('change', async () => {
+  syncDemoButton();
+  await Promise.all([loadInbox(), loadTasks(), loadNotes(), loadJournal()]);
+  if (userId() === 'user_test') {
+    showToast('Выбран тестовый пользователь <b>user_test</b>. Нажмите «▶ Тестовый прогон» для демо.', 'success', 5000);
+  }
+});
+$('#btnDemoRun').addEventListener('click', async () => {
+  const btn = $('#btnDemoRun');
+  if (btn.dataset.busy) return;
+  $('#userId').value = 'user_test';
+  syncDemoButton();
+  if (!confirm('Запустить тестовый прогон: 10 входов «день финансового аудитора» для user_test? Входы будут обработаны по очереди моделью.')) return;
+  btn.dataset.busy = '1';
+  btn.textContent = '⏳ Прогон...';
+  showToast('Запущен тестовый прогон (10 входов). Это может занять до минуты — задачи и заметки появятся автоматически.', 'warn', 20000);
+  try {
+    const payload = { user_id: 'user_test' };
+    const model = modelValue(); if (model) payload.model = model;
+    const data = await api('/demo/auditor-day', { method:'POST', body: JSON.stringify(payload) });
+    // после прогона показываем данные тестового пользователя
+    $('#userId').value = 'user_test';
+    syncDemoButton();
+    await Promise.all([loadInbox(), loadTasks(), loadNotes(), loadJournal()]);
+    const lines = data.items.map(it => `${it.index}. ${it.result.item_type} · ${it.result.needs_review ? '⚠ needs_review' : 'ok'}`).join('<br>');
+    showToast(`<b>Тестовый прогон завершён</b> (${data.total} входов, needs_review: ${data.needs_review}).<br><div style="margin-top:6px;font-size:12px;line-height:1.5">${lines}</div>`, 'success', 18000);
+    switchTab('tasks');
+  } catch (e) {
+    showToast(escapeHtml(e.message), 'danger', 9000);
+  } finally {
+    delete btn.dataset.busy;
+    btn.textContent = '▶ Тестовый прогон';
+  }
+});
+syncDemoButton();
+
+/* tasks */
+async function loadTasks(withNudge=false){
+  const wrap = $('#tasksTableWrap');
+  wrap.innerHTML = '<div class="loading"><div class="spinner"></div>Загрузка…</div>';
+  try {
+    const params = new URLSearchParams({ user_id: userId() });
+    if (state.taskStatus !== 'all') params.set('status', state.taskStatus);
+    let rows = await api('/tasks?' + params.toString());
+    if (state.taskReviewOnly) rows = rows.filter(r => r.needs_review);
+    if (state.taskNoDueOnly) rows = rows.filter(r => r.status === 'open' && !r.due_date);
+    state.tasks = rows;
+    renderTasks();
+    if (withNudge && !state.shownNoDueNudge) {
+      const openNoDue = rows.filter(r => r.status === 'open' && !r.due_date);
+      if (openNoDue.length > 0) {
+        state.shownNoDueNudge = true;
+        showNudge(`<b>В списке есть задачи без указанного срока: ${openNoDue.length}.</b> Указание срока сделает планирование более эффективным.`, 'Показать задачи', () => {
+          state.taskNoDueOnly = true;
+          $$('[data-task-nodue]').forEach(b => b.classList.add('active'));
+          loadTasks();
+        });
+      }
+    }
+  } catch (e) { wrap.innerHTML = `<div class="empty"><div class="big">⚠️</div>${escapeHtml(e.message)}</div>`; }
+}
+function renderTasks(){
+  const wrap = $('#tasksTableWrap');
+  const rows = state.tasks || [];
+  if (!rows.length) { wrap.innerHTML = '<div class="empty"><div class="big">☑️</div>Задач нет</div>'; return; }
+  wrap.innerHTML = `
+    <table><thead><tr><th>Задача</th><th>Приоритет</th><th>Срок</th><th>Статус</th><th></th></tr></thead><tbody>
+      ${rows.map(r => `
+        <tr class="task-row" data-id="${escapeHtml(r.id)}">
+          <td>
+            <div class="row-title">${linkify(r.title)}</div>
+            <div class="row-sub">${fmtTime(r.created_at)}${r.confidence ? ` · ${escapeHtml(r.confidence)}` : ''}${!r.due_date && r.status === 'open' ? ' · <span style="color:var(--warn)">без срока</span>' : ''}</div>
+            ${r.review_comment ? `<div class="row-sub" style="color:var(--warn)">💡 ${escapeHtml(r.review_comment).slice(0,120)}${r.review_comment.length>120?'…':''}</div>` : ''}
+          </td>
+          <td><span class="badge ${escapeHtml(r.priority)}">${priorityLabel(r.priority)}</span> ${r.needs_review ? '<span class="badge review">проверка</span>' : ''}</td>
+          <td>${r.due_date ? escapeHtml(r.due_date) : '<span style="color:var(--muted)">—</span>'}</td>
+          <td><span class="badge ${escapeHtml(r.status)}">${statusLabel(r.status)}</span></td>
+          <td style="text-align:right;">
+            ${r.status === 'open' ? `<button class="btn small primary" data-done="${escapeHtml(r.id)}">Выполнить</button>` : `<button class="btn small" disabled>Готово</button>`}
+            <button class="btn small" data-del-task="${escapeHtml(r.id)}">Удалить</button>
+          </td>
+        </tr>`).join('')}
+    </tbody></table>`;
+  wrap.querySelectorAll('[data-done]').forEach(btn => btn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    btn.disabled = true;
+    try { await api(`/tasks/${btn.dataset.done}/done`, { method:'POST', body: JSON.stringify({user_id: userId()}) }); await Promise.all([loadTasks(), loadInbox(), loadJournal()]); }
+    catch(err){ alert(err.message); btn.disabled=false; }
+  }));
+  wrap.querySelectorAll('[data-del-task]').forEach(btn => btn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (!confirm('Удалить задачу?')) return;
+    try { await api(`/tasks/${btn.dataset.delTask}`, { method:'DELETE' }); await Promise.all([loadTasks(), loadInbox(), loadJournal()]); }
+    catch(err){ alert(err.message); }
+  }));
+  wrap.querySelectorAll('tr.task-row').forEach(tr => tr.addEventListener('click', (e) => {
+    if (e.target.closest('button') || e.target.closest('a')) return; openItemModal('task', tr.dataset.id);
+  }));
+}
+$$('[data-task-status]').forEach(btn => btn.addEventListener('click', () => {
+  $$('[data-task-status]').forEach(b => b.classList.remove('active')); btn.classList.add('active');
+  state.taskStatus = btn.dataset.taskStatus; loadTasks();
+}));
+$$('[data-task-review]').forEach(btn => btn.addEventListener('click', () => { btn.classList.toggle('active'); state.taskReviewOnly = btn.classList.contains('active'); loadTasks(); }));
+$$('[data-task-nodue]').forEach(btn => btn.addEventListener('click', () => { btn.classList.toggle('active'); state.taskNoDueOnly = btn.classList.contains('active'); loadTasks(); }));
+$('#refreshTasks').addEventListener('click', loadTasks);
+
+/* notes */
+async function loadNotes(){
+  const wrap = $('#notesTableWrap');
+  wrap.innerHTML = '<div class="loading"><div class="spinner"></div>Загрузка…</div>';
+  try {
+    const params = new URLSearchParams({ user_id: userId() });
+    if (state.noteFilter === 'review') params.set('needs_review', 'true');
+    state.notes = await api('/notes?' + params.toString());
+    renderNotes();
+  } catch (e) { wrap.innerHTML = `<div class="empty"><div class="big">⚠️</div>${escapeHtml(e.message)}</div>`; }
+}
+function renderNotes(){
+  const wrap = $('#notesTableWrap');
+  const rows = state.notes || [];
+  if (!rows.length) { wrap.innerHTML = '<div class="empty"><div class="big">📝</div>Заметок нет</div>'; return; }
+  wrap.innerHTML = `
+    <table><thead><tr><th>Заметка</th><th>Теги</th><th>Проверка</th><th></th></tr></thead><tbody>
+      ${rows.map(r => `
+        <tr class="note-row" data-id="${escapeHtml(r.id)}">
+          <td>
+            <div class="row-title">${linkify(r.text)}</div>
+            <div class="row-sub">${fmtTime(r.created_at)}${r.confidence ? ` · ${escapeHtml(r.confidence)}` : ''}</div>
+            ${r.review_comment ? `<div class="row-sub" style="color:var(--warn)">💡 ${escapeHtml(r.review_comment).slice(0,140)}${r.review_comment.length>140?'…':''}</div>` : ''}
+          </td>
+          <td>${(r.tags||[]).map(t=>`<span class="badge low">${escapeHtml(t)}</span>`).join(' ') || '<span style="color:var(--muted)">—</span>'}</td>
+          <td>${r.needs_review ? '<span class="badge review">требует проверки</span>' : '<span class="badge ok">ok</span>'}</td>
+          <td style="text-align:right;"><button class="btn small" data-del-note="${escapeHtml(r.id)}">Удалить</button></td>
+        </tr>`).join('')}
+    </tbody></table>`;
+  wrap.querySelectorAll('[data-del-note]').forEach(btn => btn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (!confirm('Удалить заметку?')) return;
+    try { await api(`/notes/${btn.dataset.delNote}`, { method:'DELETE' }); await Promise.all([loadNotes(), loadInbox(), loadJournal()]); }
+    catch(err){ alert(err.message); }
+  }));
+  wrap.querySelectorAll('tr.note-row').forEach(tr => tr.addEventListener('click', (e) => {
+    if (e.target.closest('button') || e.target.closest('a')) return; openItemModal('note', tr.dataset.id);
+  }));
+}
+$$('[data-note-filter]').forEach(btn => btn.addEventListener('click', () => {
+  $$('[data-note-filter]').forEach(b => b.classList.remove('active')); btn.classList.add('active');
+  state.noteFilter = btn.dataset.noteFilter; loadNotes();
+}));
+$('#refreshNotes').addEventListener('click', loadNotes);
+
+/* journal */
+async function loadJournal(){
+  const wrap = $('#journalWrap');
+  wrap.innerHTML = '<div class="loading"><div class="spinner"></div>Загрузка…</div>';
+  try {
+    const params = new URLSearchParams({ limit: '100' });
+    if (state.journalStatus !== 'all') params.set('status', state.journalStatus);
+    state.audit = await api('/audit_runs?' + params.toString());
+    renderJournal();
+  } catch (e) { wrap.innerHTML = `<div class="empty"><div class="big">⚠️</div>${escapeHtml(e.message)}</div>`; }
+}
+function renderJournal(){
+  const wrap = $('#journalWrap');
+  const rows = state.audit || [];
+  if (!rows.length) { wrap.innerHTML = '<div class="empty"><div class="big">📜</div>Записей нет</div>'; return; }
+  wrap.innerHTML = `
+    <table><thead><tr><th>Время</th><th>Действие</th><th>Статус</th><th>Ошибка / причина</th><th>мс</th></tr></thead><tbody>
+      ${rows.map(r => `
+        <tr class="log-row" data-log="${r.id}">
+          <td>${fmtTime(r.created_at)}</td>
+          <td>${escapeHtml(r.action)}</td>
+          <td><span class="badge ${r.status === 'ok' ? 'ok' : r.status === 'needs_review' ? 'review' : 'error'}">${escapeHtml(r.status)}</span></td>
+          <td>${r.error ? `<span class="badge ${r.status === 'error' ? 'error' : 'review'}">${escapeHtml(r.error)}</span>` : '—'}</td>
+          <td>${r.duration_ms}</td>
+        </tr>`).join('')}
+    </tbody></table>`;
+  wrap.querySelectorAll('.log-row').forEach(tr => tr.addEventListener('click', () => openLogModal(+tr.dataset.log)));
+}
+$$('[data-journal-status]').forEach(btn => btn.addEventListener('click', () => {
+  $$('[data-journal-status]').forEach(b => b.classList.remove('active')); btn.classList.add('active');
+  state.journalStatus = btn.dataset.journalStatus; loadJournal();
+}));
+$('#refreshJournal').addEventListener('click', loadJournal);
+
+/* modal */
+const backdrop = $('#modalBackdrop');
+function closeModal(){ backdrop.classList.remove('open'); }
+$('#modalClose').addEventListener('click', closeModal);
+backdrop.addEventListener('click', e => { if (e.target === backdrop) closeModal(); });
+
+function pretty(value){ try { return JSON.stringify(typeof value === 'string' ? JSON.parse(value) : value, null, 2); } catch { return String(value ?? ''); } }
+
+function splitSuggestions(comment){
+  if (!comment) return [];
+  return comment.split('\n')
+    .map(s => s.trim())
+    .filter(s => /^([-*•]|\d+[.)])\s+/.test(s))
+    .map(s => s.replace(/^([-*•]|\d+[.)])\s+/, '').trim())
+    .filter(s => s.length >= 3);
+}
+function looksMultiTask(text){
+  if (!text) return false;
+  const parts = text.split(/[\n;]+|,\s*(?:и|а|ещё|еще|также|потом)\s+|\s+и\s+|\s+а\s+/i)
+    .map(s => s.replace(/^\s*[-*•\d.)]+\s*/, '').trim())
+    .filter(s => s.length >= 5);
+  return parts.length >= 2;
+}
+function addSplitRow(container, value=''){
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:6px;margin-bottom:6px';
+  row.innerHTML = `<input class="split-title" value="${escapeHtml(value)}" placeholder="Одно конкретное действие" style="flex:1;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);padding:7px 9px"><button type="button" class="btn small" title="Убрать строку">×</button>`;
+  row.querySelector('button').onclick = () => row.remove();
+  container.appendChild(row);
+}
+async function recaptureText(text){
+  const trimmed = (text || '').trim();
+  if (!trimmed) { showToast('Сначала уточните формулировку текста.', 'danger'); return; }
+  const payload = { text: trimmed, user_id: userId() };
+  const model = modelValue(); if (model) payload.model = model;
+  try {
+    const data = await api('/capture', { method:'POST', body: JSON.stringify(payload) });
+    closeModal();
+    await Promise.all([loadInbox(), loadTasks(), loadNotes(), loadJournal()]);
+    showToast(`Текст перечитан: создано <b>${escapeHtml(data.item_type)}</b> · ${data.needs_review ? '<span class="badge review">требует проверки</span>' : '<span class="badge ok">уверенно</span>'}`, 'success', 9000);
+    openItemModal(data.item_type, data.item_id);
+    if (data.review_comment) $('#captureResult').innerHTML = `<b>Подсказка модели:</b><div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--warn-soft);border:1px solid var(--warn);white-space:pre-wrap">${escapeHtml(data.review_comment)}</div>`;
+  } catch (e) { showToast(escapeHtml(e.message), 'danger', 9000); }
+}
+
+function splitBlockHtml(item, type){
+  return `
+    <div style="border:2px solid var(--warn);border-radius:12px;padding:14px;margin-bottom:14px;background:var(--warn-soft)">
+      <div style="font-weight:700;font-size:15px;margin-bottom:6px">Сохранить вывод как несколько новых задач</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Ниже — черновик по подсказке модели. Отредактируйте каждую строку (одно действие = одна задача), добавьте или уберите лишние, затем нажмите зелёную кнопку. Исходный ${type === 'task' ? 'заголовок задачи' : 'текст заметки'} будет заменён созданными задачами.</div>
+      <div id="splitRows"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+        <button type="button" class="btn small" id="mAddSplitRow">+ Добавить строку</button>
+        <button type="button" class="btn primary" id="mSplit">Создать новые задачи</button>
+      </div>
+    </div>`;
+}
+
+function bindSplitBlock(item, type){
+  const container = $('#splitRows');
+  const btn = $('#mSplit');
+  const suggestions = splitSuggestions(item.review_comment);
+  const fallback = (type === 'task' ? (item.title || '') : (item.text || ''))
+    .split(/[\n;]+|,\s*(?:и|а|ещё|еще|также)\s+|\s+и\s+|\s*,\s*/)
+    .map(s => s.replace(/^\s*[-*•\d.)]+\s*/, '').trim())
+    .filter(s => s.length >= 4);
+  const seed = suggestions.length ? suggestions : fallback;
+  seed.slice(0, 8).forEach(s => addSplitRow(container, s));
+  if (!container.children.length) addSplitRow(container);
+
+  function syncButton(){
+    const n = Array.from(container.querySelectorAll('.split-title')).filter(el => el.value.trim()).length;
+    btn.textContent = `Создать ${n} ${n === 1 ? 'новую задачу' : 'новых задач'}`;
+    btn.disabled = n === 0;
+  }
+  container.addEventListener('input', syncButton);
+  container.addEventListener('click', e => { if (e.target.tagName === 'BUTTON') setTimeout(syncButton, 0); });
+  $('#mAddSplitRow').addEventListener('click', () => { addSplitRow(container); syncButton(); });
+  syncButton();
+
+  btn.addEventListener('click', async () => {
+    const titles = Array.from(container.querySelectorAll('.split-title')).map(el => el.value.trim()).filter(Boolean);
+    if (!titles.length) return;
+    const tags = $('#mTags') ? $('#mTags').value.split(',').map(s=>s.trim()).filter(Boolean) : (item.tags || []);
+    const priority = $('#mPriority') ? $('#mPriority').value : 'medium';
+    const due_date = $('#mDue') ? ($('#mDue').value.trim() || null) : null;
+    const payload = { tasks: titles.map(title => ({ title, priority, due_date, tags })) };
+    try {
+      const created = await api(`/${type === 'task' ? 'tasks' : 'notes'}/${item.id}/split-to-tasks`, {method:'POST', body: JSON.stringify(payload)});
+      closeModal();
+      await Promise.all([loadTasks(), loadNotes(), loadInbox(), loadJournal()]);
+      showToast(`Создано задач: <b>${created.length}</b>. Откройте карточку любой задачи, чтобы указать срок или поставить напоминание.`, 'success', 11000);
+    } catch(err){ alert(err.message); }
+  });
+}
+
+async function openItemModal(type, id){
+  try {
+    const item = await api(type === 'task' ? `/tasks/${id}` : `/notes/${id}`);
+    $('#modalTitle').textContent = type === 'task' ? 'Карточка задачи' : 'Карточка заметки';
+    if (type === 'task') {
+      $('#modalBody').innerHTML = `
+        ${item.review_comment ? `<div style="margin-bottom:12px;padding:12px 14px;border-radius:12px;background:var(--warn-soft);border:1px solid var(--warn);font-size:14px;white-space:pre-wrap"><b>Подсказка модели: похоже на несколько задач</b>\n${escapeHtml(item.review_comment)}</div>` : ''}
+        ${item.needs_review ? '<div style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:var(--warn-soft);border:1px solid var(--warn);font-size:13px"><span class="badge review">требует проверки</span> <b>Совет:</b> отредактируйте заголовок так, чтобы было одно понятное действие, и нажмите «Перечитать уточнённый текст» — модель разберёт его заново с выбранной моделью (<code>' + escapeHtml($('#modelSelect').value || 'по умолчанию') + '</code>).</div>' : ''}
+        ${item.review_comment || looksMultiTask(item.source_text || item.title) ? splitBlockHtml(item, 'task') : ''}
+        <div class="field"><label>ID</label><div class="value">${escapeHtml(item.id)}</div></div>
+        <div class="field"><label>Заголовок (суть задачи)</label><input id="mTitle" value="${escapeHtml(item.title)}"></div>
+        <div class="field"><label>Приоритет</label>
+          <select id="mPriority"><option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select>
+        </div>
+        <div class="field"><label>Срок (ГГГГ-ММ-ДД или пусто)</label><input id="mDue" value="${escapeHtml(item.due_date || '')}" placeholder="2026-12-26"></div>
+        <div class="field"><label>Теги (через запятую)</label><input id="mTags" value="${escapeHtml((item.tags||[]).join(', '))}"></div>
+        <div class="field"><label>Статус</label><div class="value"><span class="badge ${escapeHtml(item.status)}">${statusLabel(item.status)}</span></div></div>
+        <div class="field"><label>Confidence</label><div class="value">${escapeHtml(item.confidence || '—')}</div></div>
+        <div class="field"><label><input type="checkbox" id="mNeedsReview" ${item.needs_review ? 'checked' : ''}> Нужна ручная проверка</label></div>
+        <div class="field"><label>Комментарий проверки / как переписать</label><textarea id="mComment" style="width:100%;min-height:70px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px">${escapeHtml(item.review_comment || '')}</textarea></div>
+        <div class="field"><label>Исходный текст</label><pre class="raw">${linkify(item.source_text || '')}</pre></div>
+
+        <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;background:var(--surface-2)">
+          <div style="font-weight:700;margin-bottom:8px">Напоминание по задаче</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:8px">«Через X от сейчас» — просто уведомление, срок у задачи не нужен. Режимы «в дату срока» и «за X до срока» привязаны к сроку; если часы/минуты не указаны, считается 00:00 даты. Уведомление работает, пока открыта вкладка (нужно разрешение браузера).</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+            <label style="font-size:12px">Режим
+              <select id="rMode" style="display:block;margin-top:4px"><option value="custom">через X от сейчас (без срока)</option><option value="at">в дату срока</option><option value="before">за X до срока</option></select>
+            </label>
+            <label style="font-size:12px">X
+              <input id="rAmount" type="number" min="1" value="30" style="display:block;width:90px;margin-top:4px">
+            </label>
+            <label style="font-size:12px">Единица
+              <select id="rUnit" style="display:block;margin-top:4px"><option value="min">мин.</option><option value="hour">час.</option><option value="day">дн.</option></select>
+            </label>
+            <button class="btn small" id="mSetReminder">Поставить</button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${item.needs_review ? '<button class="btn" id="mRecaptureTask">Перечитать уточнённый текст</button>' : ''}
+          <button class="btn primary" id="mSaveTask">Сохранить</button>
+          ${item.status === 'open' ? '<button class="btn" id="mDoneTask">Выполнить</button>' : ''}
+          <button class="btn" id="mConvertTask">Сделать заметкой</button>
+          <button class="btn" id="mDeleteTask" style="border-color:var(--danger);color:var(--danger)">Удалить</button>
+        </div>`;
+      $('#mPriority').value = item.priority || 'medium';
+      if ($('#splitRows')) bindSplitBlock(item, 'task');
+      const recTask = $('#mRecaptureTask');
+      if (recTask) recTask.addEventListener('click', (e) => { e.preventDefault(); recaptureText($('#mTitle').value); });
+      if (!item.due_date) {
+        $('#rMode').querySelector('option[value="at"]').disabled = true;
+        $('#rMode').querySelector('option[value="before"]').disabled = true;
+      }
+      $('#rMode').addEventListener('change', () => {
+        const needsAmount = $('#rMode').value !== 'at';
+        $('#rAmount').disabled = !needsAmount;
+        $('#rUnit').disabled = !needsAmount;
+      });
+      $('#mSetReminder').addEventListener('click', (e) => { e.preventDefault(); setupReminderForTask(item, {mode:$('#rMode'), amount:$('#rAmount'), unit:$('#rUnit')}); });
+      $('#mSaveTask').addEventListener('click', async () => {
+        const payload = { title: $('#mTitle').value.trim(), priority: $('#mPriority').value, due_date: $('#mDue').value.trim() || null, tags: $('#mTags').value.split(',').map(s=>s.trim()).filter(Boolean), needs_review: $('#mNeedsReview').checked, review_comment: $('#mComment').value.trim() || null };
+        try { await api(`/tasks/${item.id}`, {method:'PATCH', body: JSON.stringify(payload)}); closeModal(); await Promise.all([loadTasks(), loadInbox(), loadJournal()]); }
+        catch(err){ alert(err.message); }
+      });
+      const doneBtn = $('#mDoneTask');
+      if (doneBtn) doneBtn.addEventListener('click', async () => {
+        try { await api(`/tasks/${item.id}/done`, {method:'POST', body: JSON.stringify({user_id: item.user_id})}); closeModal(); await Promise.all([loadTasks(), loadInbox(), loadJournal()]); }
+        catch(err){ alert(err.message); }
+      });
+      $('#mConvertTask').addEventListener('click', async () => {
+        if (!confirm('Преобразовать задачу в заметку? Задача будет удалена и создана заметка.')) return;
+        try { await api(`/tasks/${item.id}/convert-to-note`, {method:'POST', body: JSON.stringify({title: $('#mTitle').value.trim(), tags: $('#mTags').value.split(',').map(s=>s.trim()).filter(Boolean), needs_review: $('#mNeedsReview').checked, review_comment: $('#mComment').value.trim() || null})}); closeModal(); await Promise.all([loadTasks(), loadNotes(), loadInbox(), loadJournal()]); }
+        catch(err){ alert(err.message); }
+      });
+      $('#mDeleteTask').addEventListener('click', async () => {
+        if (!confirm('Удалить задачу?')) return;
+        try { await api(`/tasks/${item.id}`, {method:'DELETE'}); closeModal(); await Promise.all([loadTasks(), loadInbox(), loadJournal()]); }
+        catch(err){ alert(err.message); }
+      });
+    } else {
+      $('#modalBody').innerHTML = `
+        ${item.needs_review ? '<div style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:var(--warn-soft);border:1px solid var(--warn);font-size:13px"><span class="badge review">требует проверки</span> <b>Совет:</b> уточните текст (одно действие на строку, понятный результат и срок) и нажмите «Перечитать уточнённый текст» — модель заново разберёт его через <code>' + escapeHtml($('#modelSelect').value || 'по умолчанию') + '</code>. Если дел несколько — разбейте их ниже на отдельные задачи.</div>' : ''}
+        ${item.review_comment ? `<div style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:var(--warn-soft);border:1px solid var(--warn);font-size:13px;white-space:pre-wrap"><b>Подсказка модели:</b>\n${escapeHtml(item.review_comment)}</div>` : ''}
+        ${item.review_comment || looksMultiTask(item.source_text || item.text) ? splitBlockHtml(item, 'note') : ''}
+        <div class="field"><label>ID</label><div class="value">${escapeHtml(item.id)}</div></div>
+        <div class="field"><label>Текст заметки / черновик задачи</label><textarea id="mText" style="width:100%;min-height:110px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px">${escapeHtml(item.text)}</textarea></div>
+        <div class="field"><label>Теги (через запятую)</label><input id="mTags" value="${escapeHtml((item.tags||[]).join(', '))}"></div>
+        <div class="field"><label>Confidence</label><div class="value">${escapeHtml(item.confidence || '—')}</div></div>
+        <div class="field"><label><input type="checkbox" id="mNeedsReview" ${item.needs_review ? 'checked' : ''}> Нужна ручная проверка</label></div>
+        <div class="field"><label>Комментарий проверки / как переписать</label><textarea id="mComment" style="width:100%;min-height:70px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px">${escapeHtml(item.review_comment || '')}</textarea></div>
+        <div class="field"><label>Исходный текст</label><pre class="raw">${linkify(item.source_text || '')}</pre></div>
+        <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;background:var(--surface-2)">
+          <div style="font-weight:700;margin-bottom:8px">Ручная категоризация</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Если это одна задача — перепишите формулировку (одно действие, понятный результат, при необходимости срок) и нажмите «Сделать задачей». Система не угадывает при эскалации.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <label style="font-size:12px">Приоритет задачи<select id="mPriority" style="display:block;margin-top:4px"><option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select></label>
+            <label style="font-size:12px">Срок<input id="mDue" placeholder="ГГГГ-ММ-ДД" style="display:block;margin-top:4px;width:160px"></label>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn primary" id="mSaveNote">Сохранить заметку</button>
+          ${item.needs_review ? '<button class="btn" id="mRecaptureNote">Перечитать уточнённый текст</button>' : ''}
+          <button class="btn" id="mConvertNote">Сделать задачей</button>
+          <button class="btn" id="mCopyText">Скопировать текст</button>
+          <button class="btn" id="mDeleteNote" style="border-color:var(--danger);color:var(--danger)">Удалить</button>
+        </div>`;
+      $('#mPriority').value = 'medium';
+      if ($('#splitRows')) bindSplitBlock(item, 'note');
+      const recNote = $('#mRecaptureNote');
+      if (recNote) recNote.addEventListener('click', (e) => { e.preventDefault(); recaptureText($('#mText').value); });
+      $('#mSaveNote').addEventListener('click', async () => {
+        const payload = { text: $('#mText').value.trim(), tags: $('#mTags').value.split(',').map(s=>s.trim()).filter(Boolean), needs_review: $('#mNeedsReview').checked, review_comment: $('#mComment').value.trim() || null };
+        try { await api(`/notes/${item.id}`, {method:'PATCH', body: JSON.stringify(payload)}); closeModal(); await Promise.all([loadNotes(), loadInbox(), loadJournal()]); }
+        catch(err){ alert(err.message); }
+      });
+      $('#mConvertNote').addEventListener('click', async () => {
+        const title = $('#mText').value.trim();
+        if (!title) { alert('Введите формулировку задачи.'); return; }
+        if (!confirm('Преобразовать заметку в задачу? После этого можно будет разбить исходный текст на ещё задачи вручную (создайте их через «Разобрать по тексту»).')) return;
+        const payload = { title, priority: $('#mPriority').value, due_date: $('#mDue').value.trim() || null, tags: $('#mTags').value.split(',').map(s=>s.trim()).filter(Boolean), needs_review: $('#mNeedsReview').checked, review_comment: $('#mComment').value.trim() || null };
+        try { const task = await api(`/notes/${item.id}/convert-to-task`, {method:'POST', body: JSON.stringify(payload)}); closeModal(); await Promise.all([loadTasks(), loadNotes(), loadInbox(), loadJournal()]); showToast('Заметка преобразована в задачу. Если в исходном тексте было несколько дел — создайте оставшиеся задачи отдельно.', 'success', 9000); openItemModal('task', task.id); }
+        catch(err){ alert(err.message); }
+      });
+      $('#mCopyText').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText($('#mText').value); showToast('Текст скопирован. Можно вставить его в поле разбора и выделить следующую задачу.', 'success', 5000); }
+        catch { alert('Не удалось скопировать текст.'); }
+      });
+      $('#mDeleteNote').addEventListener('click', async () => {
+        if (!confirm('Удалить заметку?')) return;
+        try { await api(`/notes/${item.id}`, {method:'DELETE'}); closeModal(); await Promise.all([loadNotes(), loadInbox(), loadJournal()]); }
+        catch(err){ alert(err.message); }
+      });
+    }
+    backdrop.classList.add('open');
+  } catch (e) { alert(e.message); }
+}
+
+async function openLogModal(id){
+  const run = (state.audit || []).find(r => r.id === id);
+  if (!run) return;
+  $('#modalTitle').textContent = 'Запуск #' + run.id;
+  $('#modalBody').innerHTML = `
+    <div class="field"><label>Время</label><div class="value">${fmtTime(run.created_at)}</div></div>
+    <div class="field"><label>Действие / статус / длительность</label><div class="value">${escapeHtml(run.action)} · <span class="badge ${run.status === 'ok' ? 'ok' : run.status === 'needs_review' ? 'review' : 'error'}">${escapeHtml(run.status)}</span> · ${run.duration_ms} ms</div></div>
+    <div class="field"><label>Ошибка / причина</label><div class="value">${run.error ? `<span class="badge ${run.status === 'error' ? 'error' : 'review'}">${escapeHtml(run.error)}</span>` : '—'}</div></div>
+    <div class="field"><label>Вход (input)</label><pre class="raw">${linkify(pretty(run.input))}</pre></div>
+    <div class="field"><label>Выход (output)</label><pre class="raw">${linkify(pretty(run.output))}</pre></div>`;
+  backdrop.classList.add('open');
+}
+
+/* init */
+$('#userId').addEventListener('change', () => { loadInbox(); loadTasks(); loadNotes(); });
+loadInbox(); loadTasks(); loadNotes(); loadJournal();
+</script>
+</body>
+</html>
